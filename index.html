@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1116">
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Автобус">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Автобус — Tallinn</title>
+<link rel="icon" href="./favicon.ico">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<style>
+  :root {
+    --bg: #0e1116;
+    --card: #171c23;
+    --card2: #1d242d;
+    --line: #262f3a;
+    --fg: #eef2f6;
+    --muted: #8b97a6;
+    --accent: #4dabf7;
+    --good: #35d07f;
+    --warn: #ffb84d;
+    --bus: #3b82f6;
+    --trol: #e5484d;
+    --tram: #2fbf71;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); }
+  body {
+    font: 16px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    padding: max(10px, env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom));
+    max-width: 560px; margin: 0 auto;
+  }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 4px 2px 12px; }
+  .clock { font-size: 30px; font-weight: 700; letter-spacing: .5px; font-variant-numeric: tabular-nums; }
+  .clock small { font-size: 14px; font-weight: 400; color: var(--muted); margin-left: 8px; letter-spacing: 0; }
+  .status { font-size: 13px; color: var(--muted); text-align: right; }
+  .status b { color: var(--fg); font-weight: 600; }
+
+  .stop { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 14px 6px; margin-bottom: 14px; }
+  .stop-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .stop-name { font-size: 21px; font-weight: 700; line-height: 1.2; }
+  .stop-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .orig-links { display: flex; gap: 8px; flex: 0 0 auto; }
+  .orig {
+    text-decoration: none; color: var(--accent); font-size: 13px; font-weight: 600;
+    border: 1px solid #24405c; background: #10202f; padding: 7px 10px; border-radius: 10px; white-space: nowrap;
+  }
+  .orig:active { background: #16304a; }
+
+  .rows { margin-top: 8px; }
+  .row {
+    display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 10px;
+    padding: 9px 0; border-top: 1px solid var(--line);
+  }
+  .row:first-child { border-top: 0; }
+  .row.other { opacity: .45; }
+  .num {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 40px; height: 34px; padding: 0 7px; border-radius: 9px;
+    font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; color: #fff;
+    background: var(--bus);
+  }
+  .num.trol { background: var(--trol); }
+  .num.tram { background: var(--tram); }
+  .dest { font-size: 15.5px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; }
+  .dest .live {
+    display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--good);
+    margin-left: 7px; vertical-align: 2px;
+  }
+  .eta { text-align: right; font-variant-numeric: tabular-nums; }
+  .mins { font-size: 25px; font-weight: 700; line-height: 1; letter-spacing: .2px; white-space: nowrap; }
+  .mins span { font-size: 13px; font-weight: 500; color: var(--muted); margin-left: 3px; letter-spacing: 0; }
+  .at { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .row.now .mins { color: var(--good); }
+  .row.warn .mins { color: var(--warn); }
+  .empty { color: var(--muted); font-size: 15px; padding: 14px 0 16px; }
+
+  footer { display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; padding: 4px 0 2px; }
+  .btn {
+    appearance: none; border: 1px solid var(--line); background: var(--card2); color: var(--fg);
+    font: inherit; font-size: 14px; padding: 10px 16px; border-radius: 12px; cursor: pointer;
+  }
+  .btn:active { background: #262f3a; }
+  .btn.install { background: #16304a; border-color: #24405c; color: var(--accent); font-weight: 600; }
+  .foot-note { text-align: center; font-size: 11.5px; color: #5e6a78; margin: 12px 0 0; }
+  @media (prefers-color-scheme: light) {
+    :root { --bg:#f3f5f8; --card:#fff; --card2:#eef1f5; --line:#e2e7ee; --fg:#12171d; --muted:#6d7887; }
+    .orig { background:#eaf3ff; border-color:#cfe2fb; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="clock" id="clock">--:--<small id="date"></small></div>
+  <div class="status" id="status">загрузка…</div>
+</header>
+
+<div id="stops"></div>
+
+<footer>
+  <button class="btn" id="refresh" type="button">Обновить</button>
+  <button class="btn install" id="install" type="button" hidden>Установить приложение</button>
+</footer>
+<p class="foot-note" id="hint" hidden></p>
+<p class="foot-note">Данные: transport.tallinn.ee · обновление каждые 15 с</p>
+
+<script>
+(function () {
+  "use strict";
+
+  // ==== НАСТРОЙКИ ==========================================================
+  // id   — код остановки со страницы transport.tallinn.ee (#stop/<id>)
+  // siri — внутренний id для API (поле SiriID в .../data/stops.txt)
+  // label— подпись (например «домой» / «на работу»)
+  // routes — если заполнить, остальные маршруты притухают (пусто = показывать все)
+  var STOPS = [
+    { id: "00011-1", siri: 6122, name: "Varre",     sub: "Vana-Lõuna tn", label: "", routes: [] },
+    { id: "11314-1", siri: 1900, name: "Kitseküla", sub: "Vana-Lõuna tn", label: "", routes: [] }
+  ];
+  var SITE = "https://transport.tallinn.ee/mobile.html#stop/";
+  var API  = "https://transport.tallinn.ee/siri-stop-departures.php?stopid=";
+  var POLL_MS = 15000;   // как часто спрашиваем API
+  var SHOW    = 7;       // сколько рейсов показывать на остановку
+
+  // ==== состояние ==========================================================
+  var state = {};        // siri -> { rows: [...] }
+  var serverNow = 0;     // секунды от полуночи по мнению сервера
+  var lastOk = 0;        // Date.now() последнего успешного ответа
+  var lastErr = "";
+
+  var pad = function (n) { return n < 10 ? "0" + n : "" + n; };
+
+  function fmtClock(secs) {
+    secs = ((secs % 86400) + 86400) % 86400;
+    return pad(Math.floor(secs / 3600)) + ":" + pad(Math.floor(secs % 3600 / 60));
+  }
+
+  // осталось секунд, с учётом хода локальных часов после ответа сервера
+  function secondsLeft(row) {
+    return row.expected - (serverNow + (Date.now() - lastOk) / 1000);
+  }
+
+  function normalize(secs, nowSecs) {
+    while (secs < nowSecs - 3600) secs += 86400;   // рейс уже после полуночи
+    return secs;
+  }
+
+  function parse(text) {
+    var lines = String(text).split("\n");
+    var res = { now: 0, stops: {} }, current = null;
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i].trim();
+      if (!line) continue;
+      var f = line.split(",");
+      if (f[0] === "Transport") {                        // шапка: ..., <сек от полуночи>, version
+        var n = parseInt(f[4], 10);
+        if (!isNaN(n)) res.now = n;
+        continue;
+      }
+      if (f[0] === "stop") { current = f[1]; res.stops[current] = []; continue; }
+      if (!current || f.length < 5) continue;
+      var exp = parseInt(f[2], 10), sched = parseInt(f[3], 10);
+      if (isNaN(exp) || isNaN(sched)) continue;
+      res.stops[current].push({
+        transport: f[0],
+        num: f[1],
+        expected: exp,
+        scheduled: sched,
+        dest: f.slice(4, Math.max(5, f.length - 2)).join(",").trim(),
+        live: Math.abs(exp - sched) >= 20                    // время скорректировано по GPS
+      });
+    }
+    return res;
+  }
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+    });
+  }
+
+  function renderStop(stop) {
+    var key = "s" + stop.siri;
+    var data = state[key];
+    var title = stop.name + (stop.label ? ' <span style="color:var(--muted);font-weight:500">· ' + esc(stop.label) + "</span>" : "");
+
+    var html = '<div class="stop"><div class="stop-head"><div>' +
+      '<div class="stop-name">' + title + "</div>" +
+      '<div class="stop-sub">' + esc(stop.sub) + " · " + esc(stop.id) + "</div>" +
+      '</div><div class="orig-links">' +
+      '<a class="orig" href="' + SITE + encodeURIComponent(stop.id) + '/ru" target="_blank" rel="noopener">время</a>' +
+      '<a class="orig" href="' + SITE + encodeURIComponent(stop.id) + '/map/ru" target="_blank" rel="noopener">карта</a>' +
+      "</div></div>";
+
+    html += '<div class="rows">';
+    if (!data) {
+      html += '<div class="empty">…</div>';
+    } else {
+      var list = data.rows.filter(function (r) { return secondsLeft(r) > -20; }).slice(0, SHOW);
+      if (!list.length) html += '<div class="empty">Ближайших рейсов нет</div>';
+      for (var i = 0; i < list.length; i++) {
+        var r = list[i];
+        var left = Math.round(secondsLeft(r) / 60);
+        var cls = "row";
+        if (left <= 0) cls += " now";
+        else if (left <= 2) cls += " warn";
+        if (stop.routes.length && stop.routes.indexOf(r.num) === -1) cls += " other";
+        html += '<div class="' + cls + '">' +
+          '<span class="num ' + esc(r.transport) + '">' + esc(r.num) + "</span>" +
+          '<div class="dest">' + esc(r.dest) + (r.live ? '<span class="live" title="данные GPS"></span>' : "") + "</div>" +
+          '<div class="eta"><div class="mins">' + (left <= 0 ? "сейчас" : left + "<span>мин</span>") + "</div>" +
+          '<div class="at">' + fmtClock(r.expected) + "</div></div>" +
+        "</div>";
+      }
+    }
+    return html + "</div></div>";
+  }
+
+  function render() {
+    var now = new Date();
+    document.getElementById("clock").firstChild.nodeValue = pad(now.getHours()) + ":" + pad(now.getMinutes());
+    document.getElementById("date").textContent =
+      now.toLocaleDateString("ru-RU", { weekday: "short", day: "numeric", month: "short" });
+
+    var st = document.getElementById("status");
+    if (!lastOk) {
+      st.innerHTML = lastErr ? '<b style="color:var(--warn)">' + esc(lastErr) + "</b>" : "загрузка…";
+    } else {
+      var t = new Date(lastOk).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      st.innerHTML = lastErr ? '<b style="color:var(--warn)">нет связи</b> · ' + t : "обновлено <b>" + t + "</b>";
+    }
+    document.getElementById("stops").innerHTML = STOPS.map(renderStop).join("");
+  }
+
+  function load() {
+    var url = API + STOPS.map(function (s) { return s.siri; }).join(",") + "&time=" + Date.now();
+    return fetch(url, { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
+      .then(function (text) {
+        var parsed = parse(text);
+        if (!parsed.now) throw new Error("пустой ответ");
+        serverNow = parsed.now;
+        lastOk = Date.now();
+        lastErr = "";
+        STOPS.forEach(function (s) {
+          var rows = parsed.stops[String(s.siri)] || [];
+          rows.forEach(function (r) {
+            r.expected = normalize(r.expected, serverNow + 3600);
+            r.scheduled = normalize(r.scheduled, serverNow + 3600);
+          });
+          rows.sort(function (a, b) { return a.expected - b.expected; });
+          state["s" + s.siri] = { rows: rows };
+        });
+        render();
+      })
+      .catch(function (e) {
+        lastErr = "нет связи";
+        render();
+      });
+  }
+
+  function tick() {
+    render();
+    if (document.visibilityState !== "visible") return;
+    if (Date.now() - lastOk > POLL_MS - 500) load();
+  }
+
+  document.getElementById("refresh").addEventListener("click", load);
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") load();
+  });
+
+  // ==== PWA ================================================================
+  var installBtn = document.getElementById("install");
+  var hintEl = document.getElementById("hint");
+  var deferredPrompt = null;
+  var standalone = window.navigator.standalone === true ||
+                   window.matchMedia("(display-mode: standalone)").matches;
+
+  window.addEventListener("beforeinstallprompt", function (e) {
+    e.preventDefault();
+    deferredPrompt = e;
+    installBtn.hidden = false;
+  });
+  installBtn.addEventListener("click", function () {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.then(function () {
+      deferredPrompt = null;
+      installBtn.hidden = true;
+    });
+  });
+  window.addEventListener("appinstalled", function () {
+    installBtn.hidden = true;
+    hintEl.hidden = true;
+  });
+
+  if (!standalone) {
+    var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+                (/Macintosh/.test(navigator.userAgent) && "ontouchend" in document);
+    if (isIOS) {                                    // на iOS нет beforeinstallprompt
+      setTimeout(function () {
+        if (!standalone && installBtn.hidden) {
+          hintEl.textContent = "Установить: кнопка «Поделиться» → «На экран Домой»";
+          hintEl.hidden = false;
+        }
+      }, 1800);
+    }
+  }
+
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("./sw.js").catch(function () { /* офлайн-кэш не критичен */ });
+    });
+  }
+
+  load();
+  setInterval(tick, 1000);
+})();
+</script>
+</body>
+</html>
