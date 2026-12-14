@@ -41,7 +41,7 @@ self.addEventListener("fetch", (e) => {
   // переход по адресу: сначала сеть, при офлайне — из кэша
   if (req.mode === "navigate") {
     e.respondWith(
-      fetch(req)
+      fetch(req, { cache: "reload" })          // обходим HTTP-кэш Pages (max-age=600)
         .then((res) => {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put("./index.html", copy));
