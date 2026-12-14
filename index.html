@@ -88,6 +88,8 @@
   .btn:active { background: #262f3a; }
   .btn.install { background: #16304a; border-color: #24405c; color: var(--accent); font-weight: 600; }
   .foot-note { text-align: center; font-size: 11.5px; color: #5e6a78; margin: 12px 0 0; }
+  .foot-note a { color: var(--accent); text-decoration: none; }
+  .foot-note a:active { text-decoration: underline; }
   @media (prefers-color-scheme: light) {
     :root { --bg:#f3f5f8; --card:#fff; --card2:#eef1f5; --line:#e2e7ee; --fg:#12171d; --muted:#6d7887; }
     .orig { background:#eaf3ff; border-color:#cfe2fb; }
@@ -108,7 +110,7 @@
   <button class="btn install" id="install" type="button" hidden>Install app</button>
 </footer>
 <p class="foot-note" id="hint" hidden></p>
-<p class="foot-note">Data: transport.tallinn.ee · refreshes every 15 s</p>
+<p class="foot-note">Data: <a href="https://transport.tallinn.ee/mobile.html" target="_blank" rel="noopener">transport.tallinn.ee</a> · refreshes every 15 s</p>
 
 <script>
 (function () {
