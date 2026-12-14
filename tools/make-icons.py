@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate PWA icons for tallinn-bus (run from repo root: python3 tools/make-icons.py).
+"""Generate PWA icons for tallinn-bus (run from the repo root: python3 tools/make-icons.py).
 
 Flat blue tile with a white bus glyph. Produces:
   icon-192.png, icon-512.png            purpose "any"

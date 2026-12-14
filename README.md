@@ -1,26 +1,26 @@
 # tallinn-bus
 
-Личная страничка с временем прихода автобусов на две остановки в Таллине.
-Один статический `index.html` — без сборки и без бэкенда.
+A personal page with live bus departures for two stops in Tallinn.
+A single static `index.html` — no build step, no backend.
 
-Открывается по адресу: <https://upyrj.github.io/tallinn-bus/>
+Live at: <https://upyrj.github.io/tallinn-bus/>
 
-## Что показывает
+## What it shows
 
-Две карточки остановок: номер маршрута, конечная, сколько минут до отправления
-и точное время. Зелёная точка у конечной — время скорректировано по данным GPS.
-У каждой карточки кнопки **время** и **карта** — они ведут на оригинальный сайт
-`transport.tallinn.ee` для этой же остановки.
+Two stop cards with the route number, the terminus, minutes until departure and
+the exact time. A green dot next to the terminus means the time is GPS-adjusted.
+Each card has **times** and **map** buttons that open the original
+`transport.tallinn.ee` page for that exact stop.
 
-## Как это работает
+## How it works
 
-Браузер сам запрашивает открытый API одним запросом на обе остановки:
+The browser calls the open API directly, one request for both stops:
 
 ```
 https://transport.tallinn.ee/siri-stop-departures.php?stopid=6122,1900&time=<ms>
 ```
 
-Ответ — текст (CSV без заголовков):
+The response is plain text (headerless CSV):
 
 ```
 Transport,RouteNum,ExpectedTimeInSeconds,ScheduleTimeInSeconds,79483,version20201024
@@ -30,17 +30,17 @@ stop,1900
 bus,28,79968,79968,Väike-Õismäe,485,Z
 ```
 
-* первая строка — шапка, `79483` = время сервера в секундах от полуночи (местное)
-* `stop,<siriId>` — начало блока остановки, ниже строки рейсов
-* строка рейса: `транспорт, номер, ожидаемое время, время по расписанию, конечная, секунд до отправления, флаг`
-* `ожидаемое` расходится с `расписанием`, когда есть GPS
+* the first line is a header; `79483` is the server clock in seconds since midnight (local)
+* `stop,<siriId>` starts a stop block, the lines below it are departures
+* a departure line is `transport, number, expected time, scheduled time, terminus, seconds until departure, flag`
+* `expected` differs from `scheduled` whenever GPS data is available
 
-API отдаёт `Access-Control-Allow-Origin: *`, поэтому страница работает с любого
-домена и серверная часть не нужна. Данные обновляются каждые 15 секунд.
+The API sends `Access-Control-Allow-Origin: *`, which is why the page works from
+any domain and needs no server. Data is refreshed every 15 seconds.
 
-## Как поменять остановки
+## Changing the stops
 
-Всё в `index.html`, блок `STOPS`:
+Everything lives in `index.html`, in the `STOPS` block:
 
 ```js
 var STOPS = [
@@ -49,43 +49,42 @@ var STOPS = [
 ];
 ```
 
-* `id` — код остановки из адреса оригинального сайта (`...#stop/<id>`)
-* `siri` — внутренний id для API; чтобы найти:
+* `id` — the stop code from the original site's URL (`...#stop/<id>`)
+* `siri` — the internal id the API answers to; find it with:
 
   ```bash
   curl -s https://transport.tallinn.ee/data/stops.txt | grep '^00011-1;'
   # 00011-1;6122;5941847;2475021;...;Varre
-  #         ^^^^ — siri
+  #         ^^^^ — that is the siri id
   ```
 
-* `name`, `sub`, `label` — заголовок карточки и необязательная подпись
-* `routes: [3]` — если заполнить, рейсы других маршрутов притухают
+* `name`, `sub`, `label` — card heading and an optional caption
+* `routes: [3]` — if filled in, departures of other routes are dimmed
 
-`POLL_MS` — период опроса, `SHOW` — сколько рейсов показывать.
+`POLL_MS` is the polling interval, `SHOW` is how many departures are listed.
 
-## Добавить на домашний экран (PWA)
+## Install on the phone (PWA)
 
-Открыть <https://upyrj.github.io/tallinn-bus/> в браузере телефона:
+Open <https://upyrj.github.io/tallinn-bus/> in the phone browser:
 
-* **Android / Chrome** — снизу страницы появится кнопка **Установить приложение**
-  (либо меню → «Установить приложение»).
-* **iPhone / Safari** — кнопка «Поделиться» → **На экран «Домой»**. Страница сама
-  подскажет это текстом внизу.
+* **Android / Chrome** — an **Install app** button shows up at the bottom of the
+  page (or use the menu → "Install app").
+* **iPhone / Safari** — tap Share → **Add to Home Screen**. The page prints that
+  hint itself, since iOS never fires `beforeinstallprompt`.
 
-Дальше иконка появляется как обычное приложение: без адресной строки,
-с автозапуском по тапу. Установка возможна благодаря `manifest.webmanifest`
-(иконки 192/512 + maskable) и service worker `sw.js`, который кэширует оболочку
-страницы — при отсутствии сети откроется последняя версия интерфейса, а при
-появлении сети данные подтянутся сами.
+After that it behaves like a normal app: its own icon, no address bar, opens in
+one tap. That works thanks to `manifest.webmanifest` (192/512 icons plus a
+maskable one) and the `sw.js` service worker, which caches the page shell — with
+no network the interface still opens and honestly reports "offline", because
+cached departure times would be misleading.
 
-## Файлы
+## Files
 
-| файл | зачем |
+| file | purpose |
 |---|---|
-| `index.html` | сама страница (весь код и стили внутри) |
-| `manifest.webmanifest` | манифест PWA |
-| `sw.js` | service worker (кэш оболочки, офлайн) |
-| `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` | иконки приложения |
-| `apple-touch-icon.png`, `favicon.ico` | иконки для iOS и вкладки |
-| `tools/make-icons.py` | генератор иконок (`python3 tools/make-icons.py`) |
-
+| `index.html` | the page itself (all code and styles inline) |
+| `manifest.webmanifest` | PWA manifest |
+| `sw.js` | service worker (shell cache, offline) |
+| `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` | app icons |
+| `apple-touch-icon.png`, `favicon.ico` | iOS and browser-tab icons |
+| `tools/make-icons.py` | icon generator (`python3 tools/make-icons.py`) |

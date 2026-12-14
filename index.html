@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,9 +7,9 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Автобус">
+<meta name="apple-mobile-web-app-title" content="Bus">
 <meta name="mobile-web-app-capable" content="yes">
-<title>Автобус — Tallinn</title>
+<title>Tallinn Buses</title>
 <link rel="icon" href="./favicon.ico">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="manifest" href="./manifest.webmanifest">
@@ -98,40 +98,41 @@
 
 <header>
   <div class="clock" id="clock">--:--<small id="date"></small></div>
-  <div class="status" id="status">загрузка…</div>
+  <div class="status" id="status">loading…</div>
 </header>
 
 <div id="stops"></div>
 
 <footer>
-  <button class="btn" id="refresh" type="button">Обновить</button>
-  <button class="btn install" id="install" type="button" hidden>Установить приложение</button>
+  <button class="btn" id="refresh" type="button">Refresh</button>
+  <button class="btn install" id="install" type="button" hidden>Install app</button>
 </footer>
 <p class="foot-note" id="hint" hidden></p>
-<p class="foot-note">Данные: transport.tallinn.ee · обновление каждые 15 с</p>
+<p class="foot-note">Data: transport.tallinn.ee · refreshes every 15 s</p>
 
 <script>
 (function () {
   "use strict";
 
-  // ==== НАСТРОЙКИ ==========================================================
-  // id   — код остановки со страницы transport.tallinn.ee (#stop/<id>)
-  // siri — внутренний id для API (поле SiriID в .../data/stops.txt)
-  // label— подпись (например «домой» / «на работу»)
-  // routes — если заполнить, остальные маршруты притухают (пусто = показывать все)
+  // ==== SETTINGS ===========================================================
+  // id     — stop code from the original site (#stop/<id>)
+  // siri   — id used by the API (SiriID field in .../data/stops.txt)
+  // label  — optional caption, e.g. "to work" / "home"
+  // routes — if set, other routes are dimmed (empty = show everything)
   var STOPS = [
     { id: "00011-1", siri: 6122, name: "Varre",     sub: "Vana-Lõuna tn", label: "", routes: [] },
     { id: "11314-1", siri: 1900, name: "Kitseküla", sub: "Vana-Lõuna tn", label: "", routes: [] }
   ];
   var SITE = "https://transport.tallinn.ee/mobile.html#stop/";
   var API  = "https://transport.tallinn.ee/siri-stop-departures.php?stopid=";
-  var POLL_MS = 15000;   // как часто спрашиваем API
-  var SHOW    = 7;       // сколько рейсов показывать на остановку
+  var POLL_MS = 15000;   // how often the API is polled
+  var SHOW    = 7;       // departures per stop
+  var LOCALE  = "en-GB"; // 24-hour clock
 
-  // ==== состояние ==========================================================
+  // ==== state ==============================================================
   var state = {};        // siri -> { rows: [...] }
-  var serverNow = 0;     // секунды от полуночи по мнению сервера
-  var lastOk = 0;        // Date.now() последнего успешного ответа
+  var serverNow = 0;     // server time in seconds since midnight
+  var lastOk = 0;        // Date.now() of the last successful response
   var lastErr = "";
 
   var pad = function (n) { return n < 10 ? "0" + n : "" + n; };
@@ -141,13 +142,13 @@
     return pad(Math.floor(secs / 3600)) + ":" + pad(Math.floor(secs % 3600 / 60));
   }
 
-  // осталось секунд, с учётом хода локальных часов после ответа сервера
+  // seconds left, counting local time since the server answered
   function secondsLeft(row) {
     return row.expected - (serverNow + (Date.now() - lastOk) / 1000);
   }
 
   function normalize(secs, nowSecs) {
-    while (secs < nowSecs - 3600) secs += 86400;   // рейс уже после полуночи
+    while (secs < nowSecs - 3600) secs += 86400;   // departure after midnight
     return secs;
   }
 
@@ -158,7 +159,7 @@
       var line = lines[i].trim();
       if (!line) continue;
       var f = line.split(",");
-      if (f[0] === "Transport") {                        // шапка: ..., <сек от полуночи>, version
+      if (f[0] === "Transport") {                       // header: ..., <seconds since midnight>, version
         var n = parseInt(f[4], 10);
         if (!isNaN(n)) res.now = n;
         continue;
@@ -173,7 +174,7 @@
         expected: exp,
         scheduled: sched,
         dest: f.slice(4, Math.max(5, f.length - 2)).join(",").trim(),
-        live: Math.abs(exp - sched) >= 20                    // время скорректировано по GPS
+        live: Math.abs(exp - sched) >= 20                   // time adjusted by GPS
       });
     }
     return res;
@@ -186,16 +187,15 @@
   }
 
   function renderStop(stop) {
-    var key = "s" + stop.siri;
-    var data = state[key];
+    var data = state["s" + stop.siri];
     var title = stop.name + (stop.label ? ' <span style="color:var(--muted);font-weight:500">· ' + esc(stop.label) + "</span>" : "");
 
     var html = '<div class="stop"><div class="stop-head"><div>' +
       '<div class="stop-name">' + title + "</div>" +
       '<div class="stop-sub">' + esc(stop.sub) + " · " + esc(stop.id) + "</div>" +
       '</div><div class="orig-links">' +
-      '<a class="orig" href="' + SITE + encodeURIComponent(stop.id) + '/ru" target="_blank" rel="noopener">время</a>' +
-      '<a class="orig" href="' + SITE + encodeURIComponent(stop.id) + '/map/ru" target="_blank" rel="noopener">карта</a>' +
+      '<a class="orig" href="' + SITE + encodeURIComponent(stop.id) + '/en" target="_blank" rel="noopener">times</a>' +
+      '<a class="orig" href="' + SITE + encodeURIComponent(stop.id) + '/map/en" target="_blank" rel="noopener">map</a>' +
       "</div></div>";
 
     html += '<div class="rows">';
@@ -203,7 +203,7 @@
       html += '<div class="empty">…</div>';
     } else {
       var list = data.rows.filter(function (r) { return secondsLeft(r) > -20; }).slice(0, SHOW);
-      if (!list.length) html += '<div class="empty">Ближайших рейсов нет</div>';
+      if (!list.length) html += '<div class="empty">No upcoming departures</div>';
       for (var i = 0; i < list.length; i++) {
         var r = list[i];
         var left = Math.round(secondsLeft(r) / 60);
@@ -213,8 +213,8 @@
         if (stop.routes.length && stop.routes.indexOf(r.num) === -1) cls += " other";
         html += '<div class="' + cls + '">' +
           '<span class="num ' + esc(r.transport) + '">' + esc(r.num) + "</span>" +
-          '<div class="dest">' + esc(r.dest) + (r.live ? '<span class="live" title="данные GPS"></span>' : "") + "</div>" +
-          '<div class="eta"><div class="mins">' + (left <= 0 ? "сейчас" : left + "<span>мин</span>") + "</div>" +
+          '<div class="dest">' + esc(r.dest) + (r.live ? '<span class="live" title="live GPS"></span>' : "") + "</div>" +
+          '<div class="eta"><div class="mins">' + (left <= 0 ? "now" : left + "<span>min</span>") + "</div>" +
           '<div class="at">' + fmtClock(r.expected) + "</div></div>" +
         "</div>";
       }
@@ -226,14 +226,14 @@
     var now = new Date();
     document.getElementById("clock").firstChild.nodeValue = pad(now.getHours()) + ":" + pad(now.getMinutes());
     document.getElementById("date").textContent =
-      now.toLocaleDateString("ru-RU", { weekday: "short", day: "numeric", month: "short" });
+      now.toLocaleDateString(LOCALE, { weekday: "short", day: "numeric", month: "short" });
 
     var st = document.getElementById("status");
     if (!lastOk) {
-      st.innerHTML = lastErr ? '<b style="color:var(--warn)">' + esc(lastErr) + "</b>" : "загрузка…";
+      st.innerHTML = lastErr ? '<b style="color:var(--warn)">' + esc(lastErr) + "</b>" : "loading…";
     } else {
-      var t = new Date(lastOk).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-      st.innerHTML = lastErr ? '<b style="color:var(--warn)">нет связи</b> · ' + t : "обновлено <b>" + t + "</b>";
+      var t = new Date(lastOk).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      st.innerHTML = lastErr ? '<b style="color:var(--warn)">offline</b> · ' + t : "updated <b>" + t + "</b>";
     }
     document.getElementById("stops").innerHTML = STOPS.map(renderStop).join("");
   }
@@ -244,7 +244,7 @@
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
       .then(function (text) {
         var parsed = parse(text);
-        if (!parsed.now) throw new Error("пустой ответ");
+        if (!parsed.now) throw new Error("empty response");
         serverNow = parsed.now;
         lastOk = Date.now();
         lastErr = "";
@@ -259,8 +259,8 @@
         });
         render();
       })
-      .catch(function (e) {
-        lastErr = "нет связи";
+      .catch(function () {
+        lastErr = "no connection";
         render();
       });
   }
@@ -304,10 +304,10 @@
   if (!standalone) {
     var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
                 (/Macintosh/.test(navigator.userAgent) && "ontouchend" in document);
-    if (isIOS) {                                    // на iOS нет beforeinstallprompt
+    if (isIOS) {                                    // iOS never fires beforeinstallprompt
       setTimeout(function () {
         if (!standalone && installBtn.hidden) {
-          hintEl.textContent = "Установить: кнопка «Поделиться» → «На экран Домой»";
+          hintEl.textContent = "To install: tap Share, then “Add to Home Screen”";
           hintEl.hidden = false;
         }
       }, 1800);
@@ -316,7 +316,7 @@
 
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", function () {
-      navigator.serviceWorker.register("./sw.js").catch(function () { /* офлайн-кэш не критичен */ });
+      navigator.serviceWorker.register("./sw.js").catch(function () { /* offline cache is optional */ });
     });
   }
 

@@ -1,6 +1,6 @@
 /* Service worker for tallinn-bus.
-   Цель — установка как PWA и открытие без сети (shows last known data is not cached:
-   API-запросы всегда идут в сеть, кэшируется только оболочка страницы). */
+   Purpose: make the app installable and open it without a network connection.
+   Only the page shell is cached — API requests always go to the network. */
 const VERSION = "v1";
 const CACHE = "tallinn-bus-" + VERSION;
 const ASSETS = [
@@ -35,13 +35,13 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET") return;
 
   const url = new URL(req.url);
-  // чужой origin (в том числе API transport.tallinn.ee) — не трогаем
+  // foreign origin (including the transport.tallinn.ee API) — leave it alone
   if (url.origin !== self.location.origin) return;
 
-  // переход по адресу: сначала сеть, при офлайне — из кэша
+  // navigation: network first, cache as the offline fallback
   if (req.mode === "navigate") {
     e.respondWith(
-      fetch(req, { cache: "reload" })          // обходим HTTP-кэш Pages (max-age=600)
+      fetch(req, { cache: "reload" })          // bypass the Pages HTTP cache (max-age=600)
         .then((res) => {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put("./index.html", copy));
@@ -52,7 +52,7 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
-  // статика: из кэша, в фоне обновляем
+  // static assets: from cache, revalidated in the background
   e.respondWith(
     caches.match(req).then((cached) => {
       const network = fetch(req)

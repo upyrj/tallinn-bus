@@ -1,8 +1,8 @@
 {
-  "name": "Автобус — Tallinn",
-  "short_name": "Автобус",
-  "description": "Время прихода автобусов на две остановки в Таллине",
-  "lang": "ru",
+  "name": "Tallinn Buses",
+  "short_name": "Bus",
+  "description": "Live departures for two Tallinn bus stops",
+  "lang": "en",
   "dir": "ltr",
   "start_url": "./",
   "scope": "./",
