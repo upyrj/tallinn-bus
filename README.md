@@ -100,7 +100,9 @@ var STOPS = [
   #         ^^^^ — that is the siri id
   ```
 
-* `name`, `sub`, `label` — card heading and an optional caption
+* `name`, `sub`, `label` — card heading; `sub` is the street as the operator lists
+  it in their `stops.txt` (it is empty for Varre — the operator lists no street
+  there, and the page does not invent one)
 * `routes: [3]` — if filled in, departures of other routes are dimmed
 
 Which tab is first is set by the `ORDER` constant: from 03:00 to 15:00 the

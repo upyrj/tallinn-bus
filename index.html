@@ -168,10 +168,12 @@
   // ==== SETTINGS ===========================================================
   // id     — stop code from the original site (#stop/<id>)
   // siri   — id used by the API (SiriID field in .../data/stops.txt)
+  // sub    — the street as the operator lists it in stops.txt; empty for stops
+  //          where they list none (Varre), and we do not invent one
   // label  — optional caption, e.g. "to work" / "home"
   // routes — if set, other routes are dimmed (empty = show everything)
   var STOPS = [
-    { id: "00011-1", siri: 6122, name: "Varre",     sub: "Vana-Lõuna tn", label: "", routes: [] },
+    { id: "00011-1", siri: 6122, name: "Varre",     sub: "",              label: "", routes: [] },
     { id: "11314-1", siri: 1900, name: "Kitseküla", sub: "Vana-Lõuna tn", label: "", routes: [] }
   ];
   // Card order: from 03:00 to 15:00 the first card is the morning stop (Kitseküla),
@@ -299,7 +301,7 @@
 
     var html = '<div class="stop"><div class="stop-head"><div>' +
       '<div class="stop-name">' + title + "</div>" +
-      '<div class="stop-sub">' + esc(stop.sub) + " · " + esc(stop.id) + "</div>" +
+      '<div class="stop-sub">' + esc([stop.sub, stop.id].filter(Boolean).join(" · ")) + "</div>" +
       '</div><div class="orig-links">' +
       '<a class="orig" href="' + SITE + encodeURIComponent(stop.id) + '/en" target="_blank" rel="noopener">times</a>' +
       '<a class="orig" href="' + SITE + encodeURIComponent(stop.id) + '/map/en" target="_blank" rel="noopener">map</a>' +
