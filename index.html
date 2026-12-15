@@ -81,15 +81,19 @@
   .num.trol { background: var(--trol); }
   .num.tram { background: var(--tram); }
   .dest { min-width: 0; font-size: 15.5px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .dest .live {
-    display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--good);
-    margin-left: 7px; vertical-align: 2px;
-  }
   .mins {
     text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap;
     font-size: 25px; font-weight: 700; line-height: 1; letter-spacing: .2px;
   }
-  .mins span { font-size: 13px; font-weight: 500; color: var(--muted); margin-left: 3px; letter-spacing: 0; }
+  .mins .u {
+    position: relative; font-size: 13px; font-weight: 500; color: var(--muted);
+    margin-left: 3px; letter-spacing: 0;
+  }
+  /* GPS-adjusted marker: a small raised dot over the first letter of the unit */
+  .mins .d {
+    position: absolute; left: 1px; top: -0.42em; width: 5px; height: 5px;
+    border-radius: 50%; background: var(--good);
+  }
   .at {
     text-align: right; min-width: 46px; font-size: 13.5px; color: var(--muted);
     font-variant-numeric: tabular-nums; white-space: nowrap;
@@ -262,10 +266,12 @@
         if (left <= 0) cls += " now";
         else if (left <= 2) cls += " warn";
         if (stop.routes.length && stop.routes.indexOf(r.num) === -1) cls += " other";
+        var unit = '<span class="u">' +
+          (r.live ? '<span class="d" title="time adjusted by GPS"></span>' : "") + "min</span>";
         html += '<div class="' + cls + '">' +
           '<span class="num ' + esc(r.transport) + '">' + esc(r.num) + "</span>" +
-          '<div class="dest">' + esc(r.dest) + (r.live ? '<span class="live" title="live GPS"></span>' : "") + "</div>" +
-          '<div class="mins">' + (left <= 0 ? "now" : left + "<span>min</span>") + "</div>" +
+          '<div class="dest">' + esc(r.dest) + "</div>" +
+          '<div class="mins">' + (left <= 0 ? "now" : left + unit) + "</div>" +
           '<div class="at">' + fmtClock(r.expected) + "</div>" +
         "</div>";
       }
