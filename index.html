@@ -79,6 +79,7 @@
   .row.now .mins { color: var(--good); }
   .row.warn .mins { color: var(--warn); }
   .empty { color: var(--muted); font-size: 15px; padding: 14px 0 16px; }
+  .empty .hint { display: block; font-size: 12.5px; color: #5e6a78; margin-top: 5px; }
 
   footer { display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; padding: 4px 0 2px; }
   .btn {
@@ -136,6 +137,7 @@
   var serverNow = 0;     // server time in seconds since midnight
   var lastOk = 0;        // Date.now() of the last successful response
   var lastErr = "";
+  var feedEmpty = false; // the API answered, but listed nothing for any of the stops
 
   var pad = function (n) { return n < 10 ? "0" + n : "" + n; };
 
@@ -150,7 +152,9 @@
   }
 
   function normalize(secs, nowSecs) {
-    while (secs < nowSecs - 3600) secs += 86400;   // departure after midnight
+    // late in the evening the API switches to next-day times (small values like 00:12),
+    // so push them into tomorrow; anything merely a few minutes in the past stays put
+    if (nowSecs > 20 * 3600 && secs < 6 * 3600) secs += 86400;
     return secs;
   }
 
@@ -205,7 +209,12 @@
       html += '<div class="empty">…</div>';
     } else {
       var list = data.rows.filter(function (r) { return secondsLeft(r) > -20; }).slice(0, SHOW);
-      if (!list.length) html += '<div class="empty">No upcoming departures</div>';
+      if (!list.length) {
+        html += feedEmpty
+          ? '<div class="empty">No live departures right now' +
+            '<span class="hint">the operator’s feed is empty — check the original site</span></div>'
+          : '<div class="empty">No upcoming departures</div>';
+      }
       for (var i = 0; i < list.length; i++) {
         var r = list[i];
         var left = Math.round(secondsLeft(r) / 60);
@@ -253,12 +262,13 @@
         STOPS.forEach(function (s) {
           var rows = parsed.stops[String(s.siri)] || [];
           rows.forEach(function (r) {
-            r.expected = normalize(r.expected, serverNow + 3600);
-            r.scheduled = normalize(r.scheduled, serverNow + 3600);
+            r.expected = normalize(r.expected, serverNow);
+            r.scheduled = normalize(r.scheduled, serverNow);
           });
           rows.sort(function (a, b) { return a.expected - b.expected; });
           state["s" + s.siri] = { rows: rows };
         });
+        feedEmpty = STOPS.every(function (s) { return state["s" + s.siri].rows.length === 0; });
         render();
       })
       .catch(function () {
