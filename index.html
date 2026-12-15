@@ -126,6 +126,9 @@
     { id: "00011-1", siri: 6122, name: "Varre",     sub: "Vana-Lõuna tn", label: "", routes: [] },
     { id: "11314-1", siri: 1900, name: "Kitseküla", sub: "Vana-Lõuna tn", label: "", routes: [] }
   ];
+  // Card order: from 03:00 to 15:00 the first card is the morning stop (Kitseküla),
+  // the rest of the day it is the evening one (Varre).
+  var ORDER = { fromHour: 3, toHour: 15, firstInWindow: "11314-1" };
   var SITE = "https://transport.tallinn.ee/mobile.html#stop/";
   var API  = "https://transport.tallinn.ee/siri-stop-departures.php?stopid=";
   var POLL_MS = 15000;   // how often the API is polled
@@ -192,6 +195,17 @@
     });
   }
 
+  // card order for the current hour
+  function orderedStops() {
+    var h = new Date().getHours();
+    var inWindow = h >= ORDER.fromHour && h < ORDER.toHour;
+    var firstId = inWindow ? ORDER.firstInWindow : STOPS.filter(function (s) {
+      return s.id !== ORDER.firstInWindow;
+    })[0].id;
+    var first = STOPS.filter(function (s) { return s.id === firstId; })[0] || STOPS[0];
+    return [first].concat(STOPS.filter(function (s) { return s !== first; }));
+  }
+
   function renderStop(stop) {
     var data = state["s" + stop.siri];
     var title = stop.name + (stop.label ? ' <span style="color:var(--muted);font-weight:500">· ' + esc(stop.label) + "</span>" : "");
@@ -246,7 +260,7 @@
       var t = new Date(lastOk).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
       st.innerHTML = lastErr ? '<b style="color:var(--warn)">offline</b> · ' + t : "updated <b>" + t + "</b>";
     }
-    document.getElementById("stops").innerHTML = STOPS.map(renderStop).join("");
+    document.getElementById("stops").innerHTML = orderedStops().map(renderStop).join("");
   }
 
   function load() {

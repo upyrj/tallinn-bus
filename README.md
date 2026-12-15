@@ -12,6 +12,10 @@ the exact time. A green dot next to the terminus means the time is GPS-adjusted.
 Each card has **times** and **map** buttons that open the original
 `transport.tallinn.ee` page for that exact stop.
 
+The card order follows the trip: from 03:00 to 15:00 the morning stop comes
+first (Kitseküla), the rest of the day the evening one (Varre). Change it in the
+`ORDER` constant in `index.html`.
+
 ## How it works
 
 The browser calls the open API directly, one request for both stops:
@@ -60,6 +64,9 @@ var STOPS = [
 
 * `name`, `sub`, `label` — card heading and an optional caption
 * `routes: [3]` — if filled in, departures of other routes are dimmed
+
+Which card comes first is set by the `ORDER` constant: from 03:00 to 15:00 the
+morning stop leads, later the evening one.
 
 `POLL_MS` is the polling interval, `SHOW` is how many departures are listed.
 
