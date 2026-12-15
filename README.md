@@ -7,14 +7,24 @@ Live at: <https://upyrj.github.io/tallinn-bus/>
 
 ## What it shows
 
-Two stop cards with the route number, the terminus, minutes until departure and
-the exact time. A green dot next to the terminus means the time is GPS-adjusted.
-Each card has **times** and **map** buttons that open the original
-`transport.tallinn.ee` page for that exact stop.
+One stop at a time, picked with the tab bar at the top. For every departure: the
+route number, the terminus, minutes until departure and the exact time. Each card
+has **times** and **map** buttons that open the original `transport.tallinn.ee`
+page for that exact stop.
 
-The card order follows the trip: from 03:00 to 15:00 the morning stop comes
-first (Kitseküla), the rest of the day the evening one (Varre). Change it in the
-`ORDER` constant in `index.html`.
+Tabs:
+
+* the **first** tab follows the trip — from 03:00 to 15:00 the morning stop
+  (Kitseküla) leads, the rest of the day the evening one (Varre). Set in the
+  `ORDER` constant in `index.html`;
+* on a first visit the first tab opens;
+* the stop you pick is remembered: a reload, tapping the header to refresh, or
+  reopening the installed app all come back to the same tab. The choice is kept
+  in the URL (`#11314-1`) and in `localStorage`, so a link with the fragment
+  opens that tab for anyone.
+
+Both stops are fetched in one request and refreshed together, so switching tabs
+is instant and shows current data.
 
 ## How it works
 
@@ -93,10 +103,11 @@ var STOPS = [
 * `name`, `sub`, `label` — card heading and an optional caption
 * `routes: [3]` — if filled in, departures of other routes are dimmed
 
-Which card comes first is set by the `ORDER` constant: from 03:00 to 15:00 the
+Which tab is first is set by the `ORDER` constant: from 03:00 to 15:00 the
 morning stop leads, later the evening one.
 
-`POLL_MS` is the polling interval, `SHOW` is how many departures are listed.
+`POLL_MS` is the polling interval. Every departure the feed returns is listed —
+the API decides the window (roughly the next hour).
 
 ## Install on the phone (PWA)
 

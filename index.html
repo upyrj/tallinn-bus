@@ -55,6 +55,16 @@
   .icon-btn.spin svg { animation: spin .8s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
+  .tabs { display: flex; gap: 8px; margin: 0 0 12px; }
+  .tab {
+    flex: 1 1 0; min-width: 0; appearance: none; cursor: pointer;
+    background: var(--card); border: 1px solid var(--line); color: var(--muted);
+    font: inherit; font-size: 14.5px; font-weight: 600; padding: 10px 12px;
+    border-radius: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .tab.active { background: #16304a; border-color: #24405c; color: var(--fg); }
+  .tab:active { background: #262f3a; }
+
   .stop { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 14px 6px; margin-bottom: 14px; }
   .stop-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
   .stop-name { font-size: 21px; font-weight: 700; line-height: 1.2; }
@@ -122,6 +132,7 @@
   @media (prefers-color-scheme: light) {
     :root { --bg:#f3f5f8; --card:#fff; --card2:#eef1f5; --line:#e2e7ee; --fg:#12171d; --muted:#6d7887; }
     .orig { background:#eaf3ff; border-color:#cfe2fb; }
+    .tab.active { background:#eaf3ff; border-color:#cfe2fb; }
   }
 </style>
 </head>
@@ -139,6 +150,8 @@
     <span id="status">loading…</span>
   </div>
 </header>
+
+<nav class="tabs" id="tabs"></nav>
 
 <div id="stops"></div>
 
@@ -167,7 +180,6 @@
   var SITE = "https://transport.tallinn.ee/mobile.html#stop/";
   var API  = "https://transport.tallinn.ee/siri-stop-departures.php?stopid=";
   var POLL_MS = 15000;   // how often the API is polled
-  var SHOW    = 7;       // departures per stop
   var LOCALE  = "en-GB"; // 24-hour clock
 
   // ==== state ==============================================================
@@ -177,6 +189,8 @@
   var lastErr = "";
   var feedEmpty = false; // the API answered, but listed nothing for any of the stops
   var refreshBtn = document.getElementById("refresh");
+  var TAB_KEY = "tallinn-bus.tab";   // last opened tab, so a reload keeps it
+  var activeId = null;               // stop code of the visible tab
 
   var pad = function (n) { return n < 10 ? "0" + n : "" + n; };
 
@@ -259,6 +273,26 @@
     return [first].concat(STOPS.filter(function (s) { return s !== first; }));
   }
 
+  function knownStop(id) {
+    for (var i = 0; i < STOPS.length; i++) if (STOPS[i].id === id) return STOPS[i];
+    return null;
+  }
+
+  function storedTab() {
+    try {
+      var s = knownStop(localStorage.getItem(TAB_KEY));
+      return s ? s.id : null;
+    } catch (e) { return null; }          // private mode, no storage
+  }
+
+  function selectTab(id) {
+    if (!knownStop(id) || id === activeId) return;
+    activeId = id;
+    try { localStorage.setItem(TAB_KEY, id); } catch (e) {}
+    try { history.replaceState(null, "", "#" + id); } catch (e) {}
+    render();
+  }
+
   function renderStop(stop) {
     var data = state["s" + stop.siri];
     var title = stop.name + (stop.label ? ' <span style="color:var(--muted);font-weight:500">· ' + esc(stop.label) + "</span>" : "");
@@ -275,7 +309,8 @@
     if (!data) {
       html += '<div class="empty">…</div>';
     } else {
-      var list = data.rows.filter(function (r) { return secondsLeft(r) > -20; }).slice(0, SHOW);
+      // everything the feed sent, minus departures that left more than 20 s ago
+      var list = data.rows.filter(function (r) { return secondsLeft(r) > -20; });
       if (!list.length) {
         html += feedEmpty
           ? '<div class="empty">No live departures right now' +
@@ -316,7 +351,17 @@
       var t = new Date(lastOk).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
       st.innerHTML = lastErr ? '<b style="color:var(--warn)">offline</b> · ' + t : "updated <b>" + t + "</b>";
     }
-    document.getElementById("stops").innerHTML = orderedStops().map(renderStop).join("");
+
+    // tabs: the order follows the time of day, the selection survives a reload
+    var order = orderedStops();
+    var active = null;
+    for (var i = 0; i < order.length; i++) if (order[i].id === activeId) active = order[i];
+    if (!active) { active = order[0]; activeId = active.id; }
+    document.getElementById("tabs").innerHTML = order.map(function (s) {
+      return '<button type="button" class="tab' + (s === active ? " active" : "") +
+             '" data-id="' + esc(s.id) + '">' + esc(s.name) + "</button>";
+    }).join("");
+    document.getElementById("stops").innerHTML = renderStop(active);
   }
 
   function load(manual) {
@@ -359,9 +404,24 @@
 
   // the whole header refreshes; the icon is the accessible control inside it
   document.getElementById("header").addEventListener("click", function () { load(true); });
+
+  // the tab bar is rebuilt on every render, so listen on the container
+  document.getElementById("tabs").addEventListener("click", function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest(".tab") : null;
+    if (btn) selectTab(btn.getAttribute("data-id"));
+  });
+  window.addEventListener("hashchange", function () {
+    var s = knownStop(location.hash.replace(/^#/, ""));
+    if (s) selectTab(s.id);
+  });
+
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "visible") load();
   });
+
+  // start on the tab in the URL, else the last one used, else the first for this hour
+  var fromHash = knownStop(location.hash.replace(/^#/, ""));
+  activeId = fromHash ? fromHash.id : storedTab();
 
   // ==== PWA ================================================================
   var installBtn = document.getElementById("install");
