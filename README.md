@@ -42,6 +42,34 @@ bus,28,79968,79968,Väike-Õismäe,485,Z
 The API sends `Access-Control-Allow-Origin: *`, which is why the page works from
 any domain and needs no server. Data is refreshed every 15 seconds.
 
+## The dot next to the departure
+
+A small dot sits above the “m” of “min” when the time did **not** come from the
+timetable: the operator adjusted it using the vehicle's position. Its colour
+says how far the departure moved, in either direction:
+
+| colour | deviation from the timetable |
+|---|---|
+| *(no dot)* | nothing is known — the time shown is the timetable |
+| green | −15 s … +30 s |
+| yellow | +30 s … 5 min late |
+| red | 5 min or more late |
+| blue | more than 15 s early |
+
+Hovering the dot (on desktop) shows the exact figure, e.g. `+9 min vs timetable`.
+
+Two things worth knowing, because both look like bugs but are not:
+
+* **No dot does not mean “on time”.** The feed carries no flag saying whether a
+  departure is being tracked — only two numbers: the planned time and the
+  adjusted one. A bus that is tracked and running exactly on schedule produces
+  the same two equal numbers as a bus nobody is tracking. The page makes no
+  claim in that case, so it draws nothing.
+* **Some stops can never show a dot.** Kitseküla (`11314-1`) is the first or
+  second stop of every trip — that is where buses start — so the operator
+  publishes the plain timetable and the deviation is always zero. Varre
+  (`00011-1`) sits at 95% of the route, so most of its departures carry a dot.
+
 ## Changing the stops
 
 Everything lives in `index.html`, in the `STOPS` block:

@@ -24,6 +24,7 @@
     --accent: #4dabf7;
     --good: #35d07f;
     --warn: #ffb84d;
+    --late: #ff5a5a;
     --bus: #3b82f6;
     --trol: #e5484d;
     --tram: #2fbf71;
@@ -89,11 +90,16 @@
     position: relative; font-size: 13px; font-weight: 500; color: var(--muted);
     margin-left: 3px; letter-spacing: 0;
   }
-  /* GPS-adjusted marker: a small raised dot over the first letter of the unit */
+  /* GPS-adjusted marker: a small raised dot over the first letter of the unit.
+     Its colour says how far the departure moved from the timetable. */
   .mins .d {
     position: absolute; left: 1px; top: -0.42em; width: 5px; height: 5px;
-    border-radius: 50%; background: var(--good);
+    border-radius: 50%;
   }
+  .mins .d.g { background: var(--good); }   /* within −15 s … +30 s */
+  .mins .d.y { background: var(--warn); }   /* +30 s … 5 min late */
+  .mins .d.r { background: var(--late); }   /* 5 min or more late */
+  .mins .d.b { background: var(--accent); } /* more than 15 s early */
   .at {
     text-align: right; min-width: 46px; font-size: 13.5px; color: var(--muted);
     font-variant-numeric: tabular-nums; white-space: nowrap;
@@ -213,7 +219,7 @@
         expected: exp,
         scheduled: sched,
         dest: f.slice(4, Math.max(5, f.length - 2)).join(",").trim(),
-        live: Math.abs(exp - sched) >= 20                   // time adjusted by GPS
+        dev: exp - sched                                     // seconds vs the timetable (+ = later)
       });
     }
     return res;
@@ -223,6 +229,23 @@
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
       return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
     });
+  }
+
+  // Colour of the marker: how far the departure moved from the timetable.
+  // 0 seconds means nothing is known — that is indistinguishable from a bus that
+  // is exactly on time, so we make no claim and draw nothing.
+  function dotClass(dev) {
+    if (!dev) return "";
+    if (dev < -15) return "b";      // more than 15 s early
+    if (dev <= 30) return "g";      // −15 s … +30 s
+    if (dev < 300) return "y";      // +30 s … 5 min
+    return "r";                     // 5 min or more
+  }
+
+  function devText(dev) {
+    var a = dev < 0 ? -dev : dev;
+    var amount = a < 60 ? a + " s" : Math.round(a / 60) + " min";
+    return (dev > 0 ? "+" : "−") + amount + " vs timetable";
   }
 
   // card order for the current hour
@@ -266,12 +289,13 @@
         if (left <= 0) cls += " now";
         else if (left <= 2) cls += " warn";
         if (stop.routes.length && stop.routes.indexOf(r.num) === -1) cls += " other";
-        var unit = '<span class="u">' +
-          (r.live ? '<span class="d" title="time adjusted by GPS"></span>' : "") + "min</span>";
+        var dcls = dotClass(r.dev);
+        var dot = dcls ? '<span class="d ' + dcls + '" title="' + esc(devText(r.dev)) + '"></span>' : "";
+        var unit = '<span class="u">' + dot + (left <= 0 ? "" : "min") + "</span>";
         html += '<div class="' + cls + '">' +
           '<span class="num ' + esc(r.transport) + '">' + esc(r.num) + "</span>" +
           '<div class="dest">' + esc(r.dest) + "</div>" +
-          '<div class="mins">' + (left <= 0 ? "now" : left + unit) + "</div>" +
+          '<div class="mins">' + (left <= 0 ? "now" : left) + unit + "</div>" +
           '<div class="at">' + fmtClock(r.expected) + "</div>" +
         "</div>";
       }
